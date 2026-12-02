@@ -82,6 +82,15 @@ def main():
     command = ["__HERMES_HOME__/node/node.exe", "__HERMES_HOME__/price-watches/run_mcfarlane_exotic_deterministic.js"]
     child_env = dict(os.environ)
     child_env.pop('MCFARLANE_PRIMARY_OCCURRENCE', None)
+    # A saved shared trust outage is probed only by an unselected primary pass.
+    # Stop targeted retries/manual selections before any rate or collector child.
+    if any(child_env.get(key) for key in (
+            'MCFARLANE_RUN_KIND', 'MCFARLANE_WATCH_KEYS',
+            'MCFARLANE_COLLECTION_NAMES', 'MCFARLANE_LIMIT')):
+        import retry_mcfarlane_exotic_failures as retry
+        state = json.loads(retry.STATE.read_text(encoding='utf-8'))
+        if retry.shared_certificate_failure(state):
+            return 0
     occurrence = deferred_primary_context()
     if occurrence is None:
         occurrence = scheduled_heartbeat_context()

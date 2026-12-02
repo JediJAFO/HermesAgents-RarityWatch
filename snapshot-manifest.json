@@ -51,7 +51,7 @@
     "scripts/report_mtd_wallet_alias_audit.py": "ec77fcf00eb8dcd05ee5ffed175232c58e373b01766fa5290ada0c061537fb04",
     "scripts/retry_mcfarlane_exotic_failures.py": "9caffb8877a1eddf27ad3f851cf5678d091edaee8ebdf17c7a5f89298031fb00",
     "scripts/run-mcfarlane-exotic-whatsapp.js": "776588d9a4b6f922aa72eabde9f0b44ddd46ebbfd2e43a205afdb5accfbcec9f",
-    "scripts/run_mcfarlane_exotic_deterministic.py": "27c59f6d6e12158dded461a20e90a062385d5aed93ea845dec8008877dcf54a0",
+    "scripts/run_mcfarlane_exotic_deterministic.py": "8b74a09e4ca998ad4589e1d12c999eb6587d6050a8440ed2a4a1271546db743c",
     "scripts/run_mcfarlane_exotic_scheduled.py": "0ca2b0ee36e753adfe45d49802dd9447f1cc117cf035b9089a2e56dcd5df21fc",
     "scripts/run_mcfarlane_exotic_whatsapp.py": "36f5e63bebe68c1c1f93b9bdec4a6010ab6f6536334274aa548aca132fd68ff8",
     "scripts/run_rarity_update_and_heartbeat.py": "910a40cee77795b465b420583c8e198d706014b562e83c40f0cbfd1b1b7ec20c",
