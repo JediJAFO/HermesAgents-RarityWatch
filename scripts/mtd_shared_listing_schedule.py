@@ -369,7 +369,7 @@ def _launch():
     import psutil
     spec=launch_spec()
     kwargs={'cwd':spec['cwd'],'stdin':subprocess.DEVNULL,'stdout':subprocess.DEVNULL,'stderr':subprocess.DEVNULL}
-    if os.name=='nt': kwargs['creationflags']=subprocess.CREATE_NEW_PROCESS_GROUP|subprocess.DETACHED_PROCESS
+    if os.name=='nt': kwargs['creationflags']=subprocess.CREATE_NEW_PROCESS_GROUP|subprocess.CREATE_NO_WINDOW
     else: kwargs['start_new_session']=True
     child=subprocess.Popen(spec['args'],**kwargs)
     return {'pid':child.pid,'created':psutil.Process(child.pid).create_time()}
