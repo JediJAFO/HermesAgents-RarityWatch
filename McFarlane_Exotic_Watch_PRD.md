@@ -79,7 +79,7 @@ Offline review verified the 46-watch rarity totals programmatically, the five pr
 A future operational sign-off requires: a complete scheduled collection, heartbeat/delta delivery read-back, scheduler timezone/DST evidence, corrected backup dependency/import closure, and a verified private-state recovery procedure.
 
 <!-- automated-drift:start -->
-**Observed implementation fingerprint:** `409dc755a63eb9bebc23e256e6c1cf2c45d21505f4d421c3b732f29df327e1c6`
+**Observed implementation fingerprint:** `7ddfa17081bd99e093cb4314fc3c274f9addfb50b9d40b61fa2ab1459d6986da`
 **Automated drift status:** changed or unreviewed; substantive review required. Hash comparison is not a requirements review.
 <!-- automated-drift:end -->
 
