@@ -89,7 +89,7 @@ class Store:
                 db.execute('INSERT OR IGNORE INTO contracts VALUES(?,?,?,?)',row)
                 if not db.execute('SELECT 1 FROM jobs WHERE contract=?',(row[0],)).fetchone():
                     db.execute('INSERT INTO jobs(contract,mode,upper_at) VALUES(?,?,?)',(row[0],'backfill',utc(now)))
-    def quarantine_request(self,job,pending_hash,*,manual_hash=None,stage,exception_code,proof,db=None):
+    def quarantine_request(self,job,pending_hash,*,manual_hash=None,structured_fetch_unknown=False,stage,exception_code,proof,db=None):
         """Internal acknowledgement; caller MUST own worker mutex and protected provider boundary.
 
         No timeout/age authorizes this operation. The manual CLI provides the
@@ -103,7 +103,7 @@ class Store:
         if db is None:
             with self.connect() as conn:
                 conn.execute('BEGIN IMMEDIATE')
-                return self.quarantine_request(job,pending_hash,manual_hash=manual_hash,stage=stage,exception_code=exception_code,proof=proof,db=conn)
+                return self.quarantine_request(job,pending_hash,manual_hash=manual_hash,structured_fetch_unknown=structured_fetch_unknown,stage=stage,exception_code=exception_code,proof=proof,db=conn)
         live=db.execute('SELECT * FROM jobs WHERE id=?',(job['id'],)).fetchone()
         snapshot={k:v for k,v in job.items() if k!='standard'}
         if not live or dict(live)!=snapshot or live['state'] not in ('blocked','queued','running','deferred') or live['published'] is not None:
@@ -117,7 +117,16 @@ class Store:
         if not isinstance(pending,dict) or set(pending)!={'job','token','started'} or pending['job']!=live['id'] or not isinstance(pending['token'],str) or not re.fullmatch('[a-f0-9]{32}',pending['token']) or digest(pending)!=pending_hash:
             raise ValueError('Pending fence changed')
         stamp(pending['started'])
-        if manual_hash is None:
+        manual=runtime.get('manual_block')
+        if structured_fetch_unknown:
+            exact=encode({'classification':'global-required-review','stage':'fetch','exception_code':'other'})
+            if stage!='historical_unknown' or manual!=exact or digest(manual)!=manual_hash:
+                raise ValueError('Manual fence changed')
+            if (live['mode']!='incremental' or live['state']!='blocked' or live['pages']!=0 or live['cursor'] is not None
+                or live['error']!='Unknown transport or page validation failure; manual review; last good retained'
+                or db.execute('SELECT 1 FROM receipts WHERE job=? LIMIT 1',(live['id'],)).fetchone()):
+                raise ValueError('Not an unresolved first-page incremental fetch')
+        elif manual_hash is None:
             if 'manual_block' in runtime: raise ValueError('Preexisting manual restriction')
         elif runtime.get('manual_block')!='1' or digest(runtime['manual_block'])!=manual_hash or stage!='historical_unknown':
             raise ValueError('Manual fence changed')
@@ -126,6 +135,7 @@ class Store:
             if not receipt or receipt['accepted'] or not receipt['error'] or receipt['request']!=encode(self.request(snapshot)):
                 raise ValueError('Rejected raw evidence required')
         body={'version':1,'status':'unresolved/operator-review','job':snapshot,'request':self.request(snapshot),'operation':'activities/search:MINT,BURN:read-only','intent':pending,'pending_hash':pending_hash,'stage':stage,'exception_code':exception_code,'proof':proof,'manual_hash':manual_hash}
+        if structured_fetch_unknown: body.update(version=2,manual_record=manual)
         identity=digest(body)
         # Immutable append-only incident evidence, including across restarts.
         db.execute("CREATE TRIGGER IF NOT EXISTS supply_incident_no_update BEFORE UPDATE ON runtime WHEN OLD.name LIKE 'supply_incident:%' BEGIN SELECT RAISE(ABORT,'Immutable supply incident'); END")
@@ -134,7 +144,8 @@ class Store:
         db.execute('INSERT INTO runtime VALUES(?,?)',('supply_incident:'+identity,encode(body)))
         db.execute("UPDATE jobs SET state='quarantined',error='Unresolved collection incident; last good retained' WHERE id=?",(live['id'],))
         db.execute("DELETE FROM runtime WHERE name='pending_request' AND value=?",(runtime['pending_request'],))
-        if manual_hash is not None: db.execute("DELETE FROM runtime WHERE name='manual_block' AND value='1'")
+        if manual_hash is not None and db.execute("DELETE FROM runtime WHERE name='manual_block' AND value=?",(manual,)).rowcount!=1:
+            raise ValueError('Manual acknowledgement failed')
         return identity
     def quarantine_registry(self,db):
         """Validate exact immutable job/source identity; corruption fails closed."""
@@ -142,13 +153,18 @@ class Store:
         try:
             for row in db.execute("SELECT name,value FROM runtime WHERE name LIKE 'supply_incident:%'"):
                 b=json.loads(row['value']);identity=row['name'].split(':',1)[1]
-                if not isinstance(b,dict) or set(b)!={'version','status','job','request','operation','intent','pending_hash','stage','exception_code','proof','manual_hash'} or b['version']!=1: return None
+                fields={'version','status','job','request','operation','intent','pending_hash','stage','exception_code','proof','manual_hash'}
+                if not isinstance(b,dict) or type(b.get('version')) is not int or b['version'] not in (1,2) or set(b)!=(fields|{'manual_record'} if b['version']==2 else fields): return None
                 if (b['stage'],b['exception_code'],b['proof']) not in (('historical_unknown','unknown','operator_protected'),('page_validation','ValueError','adapter_closed_success')): return None
-                if (b['stage']=='historical_unknown' and b['manual_hash'] not in (None,digest('1'))) or (b['stage']=='page_validation' and b['manual_hash'] is not None): return None
+                if b['version']==2:
+                    exact=encode({'classification':'global-required-review','stage':'fetch','exception_code':'other'})
+                    if b['stage']!='historical_unknown' or b['manual_record']!=exact or b['manual_hash']!=digest(exact): return None
+                elif (b['stage']=='historical_unknown' and b['manual_hash'] not in (None,digest('1'))) or (b['stage']=='page_validation' and b['manual_hash'] is not None): return None
                 if not isinstance(b['intent'],dict) or set(b['intent'])!={'job','token','started'} or not isinstance(b['intent']['token'],str) or not re.fullmatch('[a-f0-9]{32}',b['intent']['token']): return None
                 stamp(b['intent']['started'])
                 if digest(b)!=identity or b['status']!='unresolved/operator-review' or b['operation']!='activities/search:MINT,BURN:read-only': return None
                 j=b['job'];live=db.execute('SELECT * FROM jobs WHERE id=?',(j['id'],)).fetchone()
+                if b['version']==2 and (j['mode']!='incremental' or j['state']!='blocked' or j['pages']!=0 or j['cursor'] is not None or j['published'] is not None or j['error']!='Unknown transport or page validation failure; manual review; last good retained' or db.execute('SELECT 1 FROM receipts WHERE job=? LIMIT 1',(j['id'],)).fetchone()): return None
                 if not live or j['id'] in found or b['request']!=self.request(j) or b['intent']['job']!=j['id'] or digest(b['intent'])!=b['pending_hash']: return None
                 expected={**j,'state':'quarantined','error':'Unresolved collection incident; last good retained'}
                 if dict(live)!=expected or collection(j['contract'])!=j['contract'] or not db.execute('SELECT 1 FROM contracts WHERE contract=?',(j['contract'],)).fetchone(): return None
