@@ -1,8 +1,8 @@
 {
   "kind": "exotic",
   "files": {
-    "McFarlane_Exotic_Watch_PRD.docx": "b853403184ce176fb20b3422b6f16d06ec6164688962a7ec216ed56b49015cb2",
-    "McFarlane_Exotic_Watch_PRD.md": "c5fe6766390aa510006be856727d9fc79d6cd6c9ab09d8c5ed6552aa11789a17",
+    "McFarlane_Exotic_Watch_PRD.docx": "e2dd62373ad3c0d4ae9c2d5fbe354a480b19860624532d37e8bda806bf0aa41e",
+    "McFarlane_Exotic_Watch_PRD.md": "4365204f9eea26851b45bc58fa53ef5a64f8a2e593f0a40fab819f2630628b10",
     "RESTORE.md": "0d85d15030655272a8073380e164c5287bc677d4b631f18101d2a937150155f2",
     "plugins/rarity-watch-manager/__init__.py": "84d77271ac0151955aca9b156c5ed9f1439fe813f63f6d76a66cf811c1f5402d",
     "plugins/rarity-watch-manager/dashboard/manifest.json": "c3df86f49873aab5bcd53d1e5773e7aa448cb0b4de1ace492f8054458abf2e21",
